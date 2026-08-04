@@ -1,14 +1,21 @@
 package com.support_system.security.controller;
 
+import com.support_system.common.enums.Role;
+import com.support_system.partner.entity.Partner;
+import com.support_system.partner.repository.PartnerRepository;
 import com.support_system.security.dto.AuthRequest;
 import com.support_system.security.dto.AuthResponse;
+import com.support_system.security.dto.RegisterRequest;
 import com.support_system.security.jwt.JwtService;
+import com.support_system.user.entity.User;
+import com.support_system.user.repository.UserRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +28,9 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final UserRepository userRepository;
+    private final PartnerRepository partnerRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
@@ -34,5 +44,32 @@ public class AuthController {
         }
 
         return ResponseEntity.badRequest().build();
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        User user = new User();
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(request.getRole());
+        user.setEnabled(true);
+
+        if (request.getRole() == Role.PARTNER) {
+            Partner partner = new Partner();
+            partner.setName(request.getName());
+            partner.setPartnerCode("PARTNER-" + System.currentTimeMillis());
+            partner.setActive(true);
+            partner = partnerRepository.save(partner);
+            user.setPartner(partner);
+        }
+
+        userRepository.save(user);
+        String token = jwtService.generateToken(request.getEmail());
+        return ResponseEntity.ok(new AuthResponse(token));
     }
 }
