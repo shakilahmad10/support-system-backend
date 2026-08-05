@@ -89,4 +89,10 @@ public class AuthController {
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
+    @PostMapping("/logout")
+    public ResponseEntity<java.util.Map<String, String>> logout() {
+        SecurityContextHolder.clearContext();
+        return ResponseEntity.ok(java.util.Map.of("message", "Logged out successfully"));
+    }
 }
