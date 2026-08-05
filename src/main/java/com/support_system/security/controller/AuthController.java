@@ -20,9 +20,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.security.core.context.SecurityContextHolder;
+import com.support_system.security.dto.UserInfoResponse;
+
+import org.springframework.web.bind.annotation.CrossOrigin;
 
 @RestController
 @RequestMapping("/api/auth")
+@CrossOrigin(origins = "*", allowedHeaders = "*")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -35,8 +41,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
         Authentication authentication = authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
-        );
+                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 
         if (authentication.isAuthenticated()) {
             String token = jwtService.generateToken(request.getEmail());
@@ -71,5 +76,17 @@ public class AuthController {
         userRepository.save(user);
         String token = jwtService.generateToken(request.getEmail());
         return ResponseEntity.ok(new AuthResponse(token));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserInfoResponse> me() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository.findByEmail(email)
+                .map(u -> {
+                    Long partnerId = u.getPartner() != null ? u.getPartner().getId() : null;
+                    return ResponseEntity.ok(new UserInfoResponse(u.getId(), u.getName(), u.getEmail(), u.getRole(),
+                            partnerId, u.isEnabled()));
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
